@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useState, useSyncExternalStore } from 'react';
 import { usePwaInstall } from '../hooks/usePwaInstall';
 
 const STORAGE_KEY = 'pwa:install-dismissed';
@@ -29,19 +29,21 @@ export function InstallPrompt({
     className = '',
 }: InstallPromptProps) {
     const { canInstall, needsManualInstall, install } = usePwaInstall();
-    // Hidden until the stored preference is read, to avoid a flash.
-    const [dismissed, setDismissed] = useState(true);
+    // Dismissed in this tab since it rendered.
+    const [dismissedNow, setDismissedNow] = useState(false);
+    // Dismissed earlier (or in another tab). Hidden during SSR, to avoid a flash.
+    const dismissedBefore = useSyncExternalStore(
+        subscribeToStorage,
+        useCallback(() => wasDismissedRecently(remindAfterDays), [remindAfterDays]),
+        () => true,
+    );
 
-    useEffect(() => {
-        setDismissed(wasDismissedRecently(remindAfterDays));
-    }, [remindAfterDays]);
-
-    if (dismissed || (!canInstall && !needsManualInstall)) {
+    if (dismissedNow || dismissedBefore || (!canInstall && !needsManualInstall)) {
         return null;
     }
 
     const dismiss = () => {
-        setDismissed(true);
+        setDismissedNow(true);
 
         try {
             window.localStorage.setItem(STORAGE_KEY, String(Date.now()));
@@ -83,6 +85,18 @@ export function InstallPrompt({
             </div>
         </div>
     );
+}
+
+function subscribeToStorage(onChange: () => void): () => void {
+    const listener = (event: StorageEvent) => {
+        if (event.key === STORAGE_KEY) {
+            onChange();
+        }
+    };
+
+    window.addEventListener('storage', listener);
+
+    return () => window.removeEventListener('storage', listener);
 }
 
 function wasDismissedRecently(days: number): boolean {

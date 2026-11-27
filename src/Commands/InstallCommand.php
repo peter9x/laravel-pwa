@@ -5,29 +5,34 @@ namespace Peter9x\LaravelPwa\Commands;
 use Illuminate\Console\Command;
 use Illuminate\Filesystem\Filesystem;
 use Peter9x\LaravelPwa\Support\Assets;
+use Peter9x\LaravelPwa\Support\InstallPaths;
 
 class InstallCommand extends Command
 {
     protected $signature = 'pwa:install
         {--force : Overwrite files that already exist}
-        {--no-patch : Do not edit the root Blade view and the app entry point}';
+        {--no-patch : Do not edit the root Blade view and the app entry point}
+        {--view= : Root Blade view to patch (default: pwa.install.root_view)}
+        {--entry= : Inertia entry point to patch (default: pwa.install.entry)}
+        {--js-path= : Folder for the React helpers (default: pwa.install.js_path)}';
 
     protected $description = 'Install the PWA scaffolding: config, React helpers and default icons';
 
     public function handle(Filesystem $files, Assets $assets): int
     {
         $force = (bool) $this->option('force');
+        $paths = new InstallPaths($this->option('view'), $this->option('entry'), $this->option('js-path'));
 
         $this->publish($files, __DIR__.'/../../config/pwa.php', config_path('pwa.php'), 'config/pwa.php', $force);
-        $this->publishDirectory($files, __DIR__.'/../../stubs/js/pwa', resource_path('js/pwa'), 'resources/js/pwa', $force);
+        $this->publishDirectory($files, __DIR__.'/../../stubs/js/pwa', $paths->absolute($paths->jsPath()), $paths->jsPath(), $force);
         $this->publishDirectory($files, __DIR__.'/../../resources/assets/pwa', $assets->directory(), 'public/'.$assets->folder(), $force);
 
         $headPatched = false;
         $entryPatched = false;
 
         if (! $this->option('no-patch')) {
-            $headPatched = $this->patchRootView($files);
-            $entryPatched = $this->patchEntryPoint($files);
+            $headPatched = $this->patchRootView($files, $paths);
+            $entryPatched = $this->patchEntryPoint($files, $paths);
         }
 
         $this->newLine();
@@ -36,11 +41,11 @@ class InstallCommand extends Command
         $steps = [];
 
         if (! $headPatched) {
-            $steps[] = 'Add <fg=yellow>@pwaHead</> inside the <head> of your root Blade view (resources/views/app.blade.php).';
+            $steps[] = "Add <fg=yellow>@pwaHead</> inside the <head> of your root Blade view ({$paths->rootView()}).";
         }
 
         if (! $entryPatched) {
-            $steps[] = "Call <fg=yellow>registerPwa()</> in resources/js/app.tsx: <fg=gray>import { registerPwa } from './pwa';</>";
+            $steps[] = "Call <fg=yellow>registerPwa()</> in {$paths->entry()}: <fg=gray>import { registerPwa } from '{$paths->importFromEntry()}';</>";
         }
 
         $steps[] = 'Render <fg=yellow><InstallPrompt /></>, <fg=yellow><UpdatePrompt /></> and <fg=yellow><OfflineIndicator /></> in your main layout.';
@@ -78,9 +83,9 @@ class InstallCommand extends Command
     /**
      * Add @pwaHead to the root Inertia view.
      */
-    protected function patchRootView(Filesystem $files): bool
+    protected function patchRootView(Filesystem $files, InstallPaths $paths): bool
     {
-        $path = resource_path('views/app.blade.php');
+        $path = $paths->absolute($paths->rootView());
 
         if (! $files->exists($path)) {
             return false;
@@ -99,7 +104,7 @@ class InstallCommand extends Command
         }
 
         $files->put($path, $patched);
-        $this->components->twoColumnDetail('resources/views/app.blade.php', '<fg=green>@pwaHead ADDED</>');
+        $this->components->twoColumnDetail($paths->rootView(), '<fg=green>@pwaHead ADDED</>');
 
         return true;
     }
@@ -107,27 +112,23 @@ class InstallCommand extends Command
     /**
      * Import and call registerPwa() in the Inertia entry point.
      */
-    protected function patchEntryPoint(Filesystem $files): bool
+    protected function patchEntryPoint(Filesystem $files, InstallPaths $paths): bool
     {
-        foreach (['app.tsx', 'app.jsx', 'app.ts', 'app.js'] as $entry) {
-            $path = resource_path('js/'.$entry);
+        $path = $paths->absolute($paths->entry());
 
-            if (! $files->exists($path)) {
-                continue;
-            }
+        if (! $files->exists($path)) {
+            return false;
+        }
 
-            $contents = $files->get($path);
+        $contents = $files->get($path);
 
-            if (str_contains($contents, 'registerPwa')) {
-                return true;
-            }
-
-            $files->put($path, "import { registerPwa } from './pwa';\n".rtrim($contents)."\n\nregisterPwa();\n");
-            $this->components->twoColumnDetail('resources/js/'.$entry, '<fg=green>registerPwa() ADDED</>');
-
+        if (str_contains($contents, 'registerPwa')) {
             return true;
         }
 
-        return false;
+        $files->put($path, "import { registerPwa } from '{$paths->importFromEntry()}';\n".rtrim($contents)."\n\nregisterPwa();\n");
+        $this->components->twoColumnDetail($paths->entry(), '<fg=green>registerPwa() ADDED</>');
+
+        return true;
     }
 }

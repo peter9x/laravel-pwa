@@ -41,6 +41,30 @@ php artisan pwa:install
 Use `--no-patch` to skip steps 4 and 5 and do them by hand, and `--force` to
 overwrite files that already exist.
 
+### Custom paths
+
+When your app does not use the default Inertia layout (for example, a separate
+admin app with its own root view and entry point), point the commands at your
+files with `pwa.install` in `config/pwa.php`:
+
+```php
+'install' => [
+    'root_view' => 'resources/views/admin/app.blade.php',
+    'entry' => 'resources/js/admin/app.tsx',
+    'js_path' => 'resources/js/admin/pwa',
+],
+```
+
+or with options, which take precedence over the config:
+
+```bash
+php artisan pwa:install --view=resources/views/admin/app.blade.php \
+    --entry=resources/js/admin/app.tsx --js-path=resources/js/admin/pwa
+```
+
+`pwa:doctor` accepts the same options and reads the same config. The import of
+`registerPwa()` is written relative to the entry point (`./pwa`, `../pwa`...).
+
 Then render the components once, for the whole app, in `resources/js/app.tsx`:
 
 ```tsx

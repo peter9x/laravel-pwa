@@ -6,10 +6,14 @@ use Illuminate\Console\Command;
 use Peter9x\LaravelPwa\Pwa;
 use Peter9x\LaravelPwa\ServiceWorker\PrecacheResolver;
 use Peter9x\LaravelPwa\Support\Assets;
+use Peter9x\LaravelPwa\Support\InstallPaths;
 
 class DoctorCommand extends Command
 {
-    protected $signature = 'pwa:doctor';
+    protected $signature = 'pwa:doctor
+        {--view= : Root Blade view to check (default: pwa.install.root_view)}
+        {--entry= : Inertia entry point to check (default: pwa.install.entry)}
+        {--js-path= : Folder of the React helpers (default: pwa.install.js_path)}';
 
     protected $description = 'Check that the application meets the PWA installability requirements';
 
@@ -90,30 +94,30 @@ class DoctorCommand extends Command
             );
         }
 
-        $view = resource_path('views/app.blade.php');
+        $paths = new InstallPaths($this->option('view'), $this->option('entry'), $this->option('js-path'));
+        $view = $paths->absolute($paths->rootView());
 
         $this->check(
             '@pwaHead is in the root view',
             is_file($view) && str_contains((string) file_get_contents($view), '@pwaHead'),
-            'Add @pwaHead inside the <head> of resources/views/app.blade.php.',
+            "Add @pwaHead inside the <head> of {$paths->rootView()} (or set pwa.install.root_view).",
             warning: ! is_file($view),
         );
 
         $this->check(
             'React helpers are installed',
-            is_file(resource_path('js/pwa/register.ts')),
-            'Run "php artisan pwa:install" to publish resources/js/pwa.',
+            is_file($paths->absolute($paths->jsPath().'/register.ts')),
+            "Run \"php artisan pwa:install\" to publish {$paths->jsPath()} (or set pwa.install.js_path).",
         );
 
-        $entry = collect(['app.tsx', 'app.jsx', 'app.ts', 'app.js'])
-            ->map(fn (string $file) => resource_path('js/'.$file))
-            ->first(fn (string $path) => is_file($path));
+        $entry = $paths->absolute($paths->entry());
+        $hasEntry = is_file($entry);
 
         $this->check(
             'registerPwa() is called in the entry point',
-            $entry !== null && str_contains((string) file_get_contents($entry), 'registerPwa'),
-            "Add to resources/js/app.tsx: import { registerPwa } from './pwa'; registerPwa();",
-            warning: $entry === null,
+            $hasEntry && str_contains((string) file_get_contents($entry), 'registerPwa'),
+            "Add to {$paths->entry()}: import { registerPwa } from '{$paths->importFromEntry()}'; registerPwa(); (or set pwa.install.entry).",
+            warning: ! $hasEntry,
         );
 
         $this->newLine();

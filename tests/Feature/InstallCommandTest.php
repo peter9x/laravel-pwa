@@ -49,3 +49,36 @@ it('keeps existing files unless forced', function () {
     $this->artisan('pwa:install', ['--force' => true])->assertSuccessful();
     expect(file_get_contents(resource_path('js/pwa/index.ts')))->not->toBe('// customised');
 });
+
+it('uses the configured paths for a separate admin app', function () {
+    config()->set('pwa.install', [
+        'root_view' => 'resources/views/admin/app.blade.php',
+        'entry' => 'resources/js/admin/app.tsx',
+        'js_path' => 'resources/js/admin/pwa',
+    ]);
+
+    @mkdir(resource_path('views/admin'), recursive: true);
+    @mkdir(resource_path('js/admin'), recursive: true);
+    file_put_contents(resource_path('views/admin/app.blade.php'), "<html>\n<head>\n</head>\n</html>\n");
+    file_put_contents(resource_path('js/admin/app.tsx'), "console.log('admin');\n");
+
+    $this->artisan('pwa:install')->assertSuccessful();
+
+    expect(resource_path('js/admin/pwa/register.ts'))->toBeFile()
+        ->and(resource_path('js/pwa'))->not->toBeDirectory()
+        ->and(file_get_contents(resource_path('views/admin/app.blade.php')))->toContain('@pwaHead')
+        ->and(file_get_contents(resource_path('js/admin/app.tsx')))->toStartWith("import { registerPwa } from './pwa';\n");
+});
+
+it('accepts the paths as options', function () {
+    @mkdir(resource_path('js/admin'), recursive: true);
+    file_put_contents(resource_path('js/admin/app.tsx'), "console.log('admin');\n");
+
+    $this->artisan('pwa:install', [
+        '--entry' => 'resources/js/admin/app.tsx',
+        '--js-path' => 'resources/js/shared/pwa',
+    ])->assertSuccessful();
+
+    expect(resource_path('js/shared/pwa/index.ts'))->toBeFile()
+        ->and(file_get_contents(resource_path('js/admin/app.tsx')))->toStartWith("import { registerPwa } from '../shared/pwa';\n");
+});

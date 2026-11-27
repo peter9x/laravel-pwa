@@ -138,6 +138,25 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Installation Paths
+    |--------------------------------------------------------------------------
+    |
+    | Files that "pwa:install" edits and "pwa:doctor" checks, relative to the
+    | project root. Change them when the app does not use the default
+    | Inertia layout (e.g. a separate admin app with its own root view).
+    |
+    | "entry" null looks for resources/js/app.{tsx,jsx,ts,js}.
+    |
+    */
+
+    'install' => [
+        'root_view' => 'resources/views/app.blade.php',
+        'entry' => null,
+        'js_path' => 'resources/js/pwa',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Offline Page
     |--------------------------------------------------------------------------
     |

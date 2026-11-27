@@ -8,6 +8,7 @@ use Peter9x\LaravelPwa\Commands\DoctorCommand;
 use Peter9x\LaravelPwa\Commands\IconsCommand;
 use Peter9x\LaravelPwa\Commands\InstallCommand;
 use Peter9x\LaravelPwa\Support\Assets;
+use Peter9x\LaravelPwa\Support\InstallPaths;
 
 class PwaServiceProvider extends ServiceProvider
 {
@@ -45,7 +46,7 @@ class PwaServiceProvider extends ServiceProvider
             ], 'pwa-views');
 
             $this->publishes([
-                __DIR__.'/../stubs/js/pwa' => resource_path('js/pwa'),
+                __DIR__.'/../stubs/js/pwa' => base_path((new InstallPaths)->jsPath()),
             ], 'pwa-react');
 
             $this->publishes([
