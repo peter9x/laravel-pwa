@@ -18,7 +18,7 @@ extra npm dependencies or build steps.
 
 ## Requirements
 
-- PHP 8.2+ and Laravel 11, 12 or 13
+- PHP 8.2+ and Laravel 12 or 13
 - Inertia 2 with React 18 or 19 (TypeScript or JavaScript with Vite)
 - The GD extension, only for `pwa:icons`
 - HTTPS in production (service workers also work on `localhost`)
