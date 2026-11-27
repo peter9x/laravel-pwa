@@ -251,11 +251,6 @@ composer lint   # Pint
 npm run types   # type-check the React helpers
 ```
 
-## Credits
-
-Inspired by [eramitgupta/laravel-pwa](https://github.com/eramitgupta/laravel-pwa).
-This package is an independent implementation, written from scratch.
-
 ## License
 
 MIT - see [LICENSE](LICENSE).
