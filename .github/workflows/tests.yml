@@ -12,11 +12,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { php: '8.2', laravel: '11.*' }
-          - { php: '8.3', laravel: '11.*' }
-          - { php: '8.3', laravel: '12.*' }
-          - { php: '8.4', laravel: '12.*' }
-          - { php: '8.4', laravel: '13.*' }
+          - { php: '8.2', laravel: '11.*', testbench: '9.*' }
+          - { php: '8.3', laravel: '11.*', testbench: '9.*' }
+          - { php: '8.3', laravel: '12.*', testbench: '10.*' }
+          - { php: '8.4', laravel: '12.*', testbench: '10.*' }
+          - { php: '8.4', laravel: '13.*', testbench: '11.*' }
     name: PHP ${{ matrix.php }} - Laravel ${{ matrix.laravel }}
     steps:
       - uses: actions/checkout@v4
@@ -25,7 +25,7 @@ jobs:
           php-version: ${{ matrix.php }}
           extensions: gd
           coverage: none
-      - run: composer require "illuminate/support:${{ matrix.laravel }}" --no-interaction --no-update
+      - run: composer require "laravel/framework:${{ matrix.laravel }}" "orchestra/testbench:${{ matrix.testbench }}" --dev --no-interaction --no-update
       - run: composer update --prefer-dist --no-interaction --no-progress
       - run: vendor/bin/pest
 
