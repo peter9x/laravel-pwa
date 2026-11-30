@@ -32,7 +32,7 @@ export interface PwaState {
     updateAvailable: boolean;
     /** Browser connectivity. */
     online: boolean;
-    /** Timestamp of the last Inertia visit that failed because of the network. */
+    /** Timestamp of the last visit that failed because of the network (see registerInertiaOffline()). */
     lastFailedVisit: number | null;
     registration: ServiceWorkerRegistration | null;
     installPrompt: InstallPromptConfig;

@@ -2,12 +2,16 @@
 
 namespace Peter9x\LaravelPwa\Support;
 
+use Peter9x\LaravelPwa\Pwa;
+use Peter9x\LaravelPwa\PwaApp;
+
 /**
  * Where the application keeps the files that pwa:install edits and pwa:doctor
- * checks: the root Blade view, the Inertia entry point and the React helpers.
+ * checks: the root Blade view, the entry point, the Vite / TypeScript /
+ * Tailwind configuration and (when published) the frontend helpers.
  *
- * Paths come from "pwa.install" (relative to the project root) and can be
- * overridden per call, e.g. by command options.
+ * Paths come from the "install" option of the app (relative to the project
+ * root) and can be overridden per call, e.g. by command options.
  */
 class InstallPaths
 {
@@ -21,18 +25,32 @@ class InstallPaths
         'resources/js/app.js',
     ];
 
+    /**
+     * Import alias of the frontend helpers and the folder it points to.
+     */
+    public const ALIAS = '@laravel-pwa';
+
+    public const ALIAS_TARGET = 'vendor/peter9x/laravel-pwa/resources/js';
+
+    public const VITE_CONFIGS = ['vite.config.ts', 'vite.config.js', 'vite.config.mts', 'vite.config.mjs'];
+
+    protected PwaApp $app;
+
     public function __construct(
         protected ?string $rootView = null,
         protected ?string $entry = null,
         protected ?string $jsPath = null,
-    ) {}
+        ?PwaApp $app = null,
+    ) {
+        $this->app = $app ?? app(Pwa::class)->app();
+    }
 
     /**
      * Relative path of the root Blade view.
      */
     public function rootView(): string
     {
-        return $this->normalize($this->rootView ?? (string) config('pwa.install.root_view', 'resources/views/app.blade.php'));
+        return $this->normalize($this->rootView ?? (string) $this->app->get('install.root_view', 'resources/views/app.blade.php'));
     }
 
     /**
@@ -41,7 +59,7 @@ class InstallPaths
      */
     public function entry(): string
     {
-        $configured = $this->entry ?? config('pwa.install.entry');
+        $configured = $this->entry ?? $this->app->get('install.entry');
 
         if (is_string($configured) && $configured !== '') {
             return $this->normalize($configured);
@@ -61,7 +79,7 @@ class InstallPaths
      */
     public function jsPath(): string
     {
-        return $this->normalize($this->jsPath ?? (string) config('pwa.install.js_path', 'resources/js/pwa'));
+        return $this->normalize($this->jsPath ?? (string) $this->app->get('install.js_path', 'resources/js/pwa'));
     }
 
     public function absolute(string $relative): string
@@ -70,7 +88,39 @@ class InstallPaths
     }
 
     /**
-     * Import specifier of the React helpers, relative to the entry point
+     * Whether the project has its own copy of the helpers ("pwa:install
+     * --publish", or an installation made with 0.1).
+     */
+    public function hasPublishedHelpers(): bool
+    {
+        return is_file($this->absolute($this->jsPath().'/register.ts'));
+    }
+
+    /**
+     * Relative path of the Vite configuration file, when there is one.
+     */
+    public function viteConfig(): ?string
+    {
+        foreach (self::VITE_CONFIGS as $candidate) {
+            if (is_file(base_path($candidate))) {
+                return $candidate;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Import specifier of the helpers for the entry point: the published
+     * copy when there is one, the "@laravel-pwa" alias otherwise.
+     */
+    public function importSpecifier(): string
+    {
+        return $this->hasPublishedHelpers() ? $this->importFromEntry() : self::ALIAS;
+    }
+
+    /**
+     * Import specifier of the published helpers, relative to the entry point
      * (e.g. "./pwa" or "../pwa").
      */
     public function importFromEntry(): string

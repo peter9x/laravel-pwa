@@ -13,7 +13,7 @@ it('renders the head tags through the blade directive', function () {
         ->toContain('<meta name="theme-color" content="#4f46e5">')
         ->toContain('<meta name="apple-mobile-web-app-title" content="Acme">')
         ->toContain('<link rel="apple-touch-icon" href="/pwa/apple-touch-icon.png?v=')
-        ->toContain('<meta name="pwa-sw" content="/sw.js" data-scope="/">')
+        ->toContain('<meta name="pwa-sw" content="/sw.js" data-scope="/" data-app="default" data-protocol="2">')
         ->not->toContain('<script');
 });
 

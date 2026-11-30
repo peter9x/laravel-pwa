@@ -2,6 +2,8 @@
 
 namespace Peter9x\LaravelPwa\Support;
 
+use Peter9x\LaravelPwa\PwaApp;
+
 /**
  * Knows where the PWA images live (a single dedicated folder inside public/)
  * and which files the package generates / looks for.
@@ -48,9 +50,11 @@ class Assets
         [768, 1024, 2],  // iPad mini, iPad 9.7"
     ];
 
+    public function __construct(protected PwaApp $app) {}
+
     public function folder(): string
     {
-        return trim((string) config('pwa.assets.path', 'pwa'), '/');
+        return trim((string) $this->app->get('assets.path', 'pwa'), '/');
     }
 
     public function directory(): string
@@ -138,12 +142,12 @@ class Assets
             return null;
         }
 
-        return $this->versioned('/'.ltrim((string) config('pwa.assets.background_image'), '/'), $path);
+        return $this->versioned('/'.ltrim((string) $this->app->get('assets.background_image'), '/'), $path);
     }
 
     public function backgroundImagePath(): ?string
     {
-        $image = config('pwa.assets.background_image');
+        $image = $this->app->get('assets.background_image');
 
         if (! is_string($image) || $image === '') {
             return null;
