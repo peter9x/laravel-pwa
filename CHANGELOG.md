@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 - Unreleased
+## 0.2.0 - 2026-11-30
 
 See [UPGRADE.md](UPGRADE.md). A config file and frontend helpers published by
 0.1 keep working.
