@@ -109,15 +109,27 @@ self.addEventListener('fetch', (event) => {
     }
 
     if (url.pathname.startsWith(PWA.buildPath)) {
-        event.respondWith(cacheFirst(request));
+        event.respondWith(unlessFromExcludedPage(event, () => cacheFirst(request)));
 
         return;
     }
 
     if (request.destination === 'image' || request.destination === 'font') {
-        event.respondWith(staleWhileRevalidate(event));
+        event.respondWith(unlessFromExcludedPage(event, () => staleWhileRevalidate(event)));
     }
 });
+
+// Pages on excluded paths are still inside the scope, so their requests reach
+// the worker: send them straight to the network, without caching anything.
+async function unlessFromExcludedPage(event, strategy) {
+    const client = event.clientId ? await self.clients.get(event.clientId) : null;
+
+    if (client && isExcluded(new URL(client.url).pathname)) {
+        return fetch(event.request);
+    }
+
+    return strategy();
+}
 
 async function handleNavigation(event) {
     try {

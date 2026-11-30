@@ -58,6 +58,50 @@ it('precaches every file of the vite build', function () {
     ]);
 });
 
+it('only precaches what the configured entries reach', function () {
+    config()->set('pwa.service_worker.precache.vite_entries', ['resources/js/admin/app.tsx']);
+
+    $this->writeViteManifest([
+        'resources/js/admin/app.tsx' => [
+            'file' => 'assets/admin-1.js',
+            'css' => ['assets/admin-1.css'],
+            'imports' => ['_vendor-1.js'],
+            'dynamicImports' => ['resources/js/admin/pages/users.tsx'],
+            'isEntry' => true,
+        ],
+        'resources/js/admin/pages/users.tsx' => ['file' => 'assets/users-1.js', 'imports' => ['_vendor-1.js']],
+        '_vendor-1.js' => ['file' => 'assets/vendor-1.js'],
+        'resources/js/site/app.tsx' => [
+            'file' => 'assets/site-1.js',
+            'css' => ['assets/site-1.css'],
+            'imports' => ['_vendor-1.js'],
+            'isEntry' => true,
+        ],
+    ]);
+
+    expect(injectedConfig($this->get('/sw.js')->getContent())['precache'])->toBe([
+        '/build/assets/admin-1.js',
+        '/build/assets/admin-1.css',
+        '/build/assets/vendor-1.js',
+        '/build/assets/users-1.js',
+    ]);
+});
+
+it('matches entries with wildcards', function () {
+    config()->set('pwa.service_worker.precache.vite_entries', ['resources/js/admin/*']);
+
+    $this->writeViteManifest([
+        'resources/js/admin/app.tsx' => ['file' => 'assets/admin-1.js'],
+        'resources/js/site/app.tsx' => ['file' => 'assets/site-1.js'],
+    ]);
+
+    expect(injectedConfig($this->get('/sw.js')->getContent())['precache'])->toBe(['/build/assets/admin-1.js']);
+});
+
+it('sends requests from excluded pages straight to the network', function () {
+    expect($this->get('/sw.js')->getContent())->toContain('unlessFromExcludedPage');
+});
+
 it('does not precache the build while the vite dev server runs', function () {
     $this->writeViteManifest(['resources/js/app.tsx' => ['file' => 'assets/app-abc123.js']]);
     touch(public_path('hot'));

@@ -141,8 +141,9 @@ To use icons that live somewhere else, declare them in `pwa.manifest.icons`.
 | `manifest.*` | Any web app manifest member: name, colours, `display`, `shortcuts`, `screenshots`... |
 | `manifest.theme_color_dark` | Optional theme colour for dark mode. |
 | `service_worker.precache.vite` | Precache every file of the Vite build (default `true`). |
+| `service_worker.precache.vite_entries` | Only precache what these Vite entries reach (patterns, `*` wildcard), e.g. an admin app sharing the build with a public site. Empty: the whole build. |
 | `service_worker.precache.urls` | Extra URLs to precache. |
-| `service_worker.exclude` | Paths the worker never handles (`/api/*`, `/horizon*`...). |
+| `service_worker.exclude` | Paths the worker never handles (`/api/*`, `/horizon*`...). Requests made by an excluded page go straight to the network too. |
 | `routes.*` | URLs of the manifest and of the offline page. |
 | `offline.*` | Texts of the offline page. |
 

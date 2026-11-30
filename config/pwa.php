@@ -90,6 +90,8 @@ return [
     | so the app shell keeps working offline. "precache.urls" adds extra URLs.
     |
     | "exclude" lists path patterns ("*" wildcard) the worker never touches.
+    | Requests made by an excluded page (its images, scripts, styles...) go
+    | straight to the network as well, without being cached.
     |
     */
 
@@ -100,6 +102,9 @@ return [
 
         'precache' => [
             'vite' => true,
+            // Only precache what these Vite entries reach (e.g. an admin app
+            // that shares the build with a public website). Empty: everything.
+            'vite_entries' => [],
             'build_directory' => 'build',
             'urls' => [],
         ],

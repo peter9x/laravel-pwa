@@ -61,11 +61,7 @@ class PrecacheResolver
         $manifest = $this->viteManifest();
         $files = [];
 
-        foreach ($manifest as $chunk) {
-            if (! is_array($chunk)) {
-                continue;
-            }
-
+        foreach ($this->selectedChunks($manifest) as $chunk) {
             if (isset($chunk['file']) && is_string($chunk['file'])) {
                 $files[] = $chunk['file'];
             }
@@ -85,6 +81,68 @@ class PrecacheResolver
             fn (string $file) => $buildPath.ltrim($file, '/'),
             $files
         )));
+    }
+
+    /**
+     * Chunks to precache: the whole build, or only what the configured
+     * entries ("precache.vite_entries") reach through static and dynamic imports.
+     *
+     * @param  array<string, mixed>  $manifest
+     * @return list<array<string, mixed>>
+     */
+    protected function selectedChunks(array $manifest): array
+    {
+        $chunks = array_filter($manifest, 'is_array');
+        $patterns = array_values(array_filter(
+            array_map('strval', (array) config('pwa.service_worker.precache.vite_entries', [])),
+            fn (string $pattern) => $pattern !== ''
+        ));
+
+        if ($patterns === []) {
+            return array_values($chunks);
+        }
+
+        $queue = array_keys(array_filter(
+            $chunks,
+            fn (array $chunk, string|int $key) => $this->matchesAny((string) $key, $patterns)
+                || (isset($chunk['src']) && is_string($chunk['src']) && $this->matchesAny($chunk['src'], $patterns)),
+            ARRAY_FILTER_USE_BOTH
+        ));
+        $selected = [];
+
+        while ($queue !== []) {
+            $key = (string) array_shift($queue);
+
+            if (isset($selected[$key]) || ! isset($chunks[$key])) {
+                continue;
+            }
+
+            $selected[$key] = $chunks[$key];
+
+            foreach (['imports', 'dynamicImports'] as $relation) {
+                foreach ((array) ($chunks[$key][$relation] ?? []) as $import) {
+                    if (is_string($import) && ! isset($selected[$import])) {
+                        $queue[] = $import;
+                    }
+                }
+            }
+        }
+
+        return array_values($selected);
+    }
+
+    /**
+     * @param  list<string>  $patterns
+     */
+    protected function matchesAny(string $value, array $patterns): bool
+    {
+        foreach ($patterns as $pattern) {
+            if (fnmatch($pattern, $value)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
