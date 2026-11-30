@@ -12,5 +12,5 @@
         "noUnusedParameters": true,
         "types": ["vite/client"]
     },
-    "include": ["stubs/js/**/*"]
+    "include": ["resources/js/**/*"]
 }

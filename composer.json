@@ -1,6 +1,6 @@
 {
     "name": "peter9x/laravel-pwa",
-    "description": "Friendly PWA tooling for Laravel + Inertia + React: dynamic manifest, a smart service worker, icon generation and ready-to-use React hooks and components.",
+    "description": "Friendly PWA tooling for Laravel: dynamic manifest, a configurable service worker, several PWAs per application, icon generation and ready-to-use React hooks and components (Inertia optional).",
     "license": "MIT",
     "type": "library",
     "keywords": [

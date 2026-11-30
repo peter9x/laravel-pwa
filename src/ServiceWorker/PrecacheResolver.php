@@ -2,36 +2,38 @@
 
 namespace Peter9x\LaravelPwa\ServiceWorker;
 
-use Peter9x\LaravelPwa\Support\Assets;
+use Peter9x\LaravelPwa\PwaApp;
 
 class PrecacheResolver
 {
-    public function __construct(protected Assets $assets) {}
+    public function __construct(protected PwaApp $app) {}
 
     /**
-     * URLs cached when the service worker installs (besides the offline page).
+     * URLs cached when the service worker installs (besides the offline page
+     * and the app shell).
      *
      * @return list<string>
      */
     public function urls(): array
     {
         $urls = [];
+        $assets = $this->app->assets();
 
         foreach (['icon-192.png', 'icon-512.png'] as $icon) {
-            if ($this->assets->exists($icon)) {
-                $urls[] = $this->assets->url($icon);
+            if ($assets->exists($icon)) {
+                $urls[] = $assets->url($icon);
             }
         }
 
-        if ($background = $this->assets->backgroundImageUrl()) {
+        if ($background = $assets->backgroundImageUrl()) {
             $urls[] = $background;
         }
 
-        if (config('pwa.service_worker.precache.vite', true)) {
+        if ($this->app->get('service_worker.precache.vite', true)) {
             $urls = [...$urls, ...$this->viteAssets()];
         }
 
-        foreach ((array) config('pwa.service_worker.precache.urls', []) as $url) {
+        foreach ((array) $this->app->get('service_worker.precache.urls', []) as $url) {
             $urls[] = (string) $url;
         }
 
@@ -43,7 +45,7 @@ class PrecacheResolver
      */
     public function buildPath(): string
     {
-        return '/'.trim((string) config('pwa.service_worker.precache.build_directory', 'build'), '/').'/';
+        return '/'.trim((string) $this->app->get('service_worker.precache.build_directory', 'build'), '/').'/';
     }
 
     /**
@@ -94,7 +96,7 @@ class PrecacheResolver
     {
         $chunks = array_filter($manifest, 'is_array');
         $patterns = array_values(array_filter(
-            array_map('strval', (array) config('pwa.service_worker.precache.vite_entries', [])),
+            array_map('strval', (array) $this->app->get('service_worker.precache.vite_entries', [])),
             fn (string $pattern) => $pattern !== ''
         ));
 

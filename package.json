@@ -1,9 +1,10 @@
 {
     "private": true,
-    "description": "Development only: type-checks the React stubs shipped in stubs/js/pwa.",
+    "description": "Development only: type-checks the frontend helpers in resources/js and tests the service worker.",
     "type": "module",
     "scripts": {
-        "types": "tsc --noEmit"
+        "types": "tsc --noEmit",
+        "test": "vitest run"
     },
     "devDependencies": {
         "@inertiajs/react": "^2.0.0",
@@ -12,6 +13,7 @@
         "react": "^19.0.0",
         "react-dom": "^19.0.0",
         "typescript": "^5.7.0",
-        "vite": "^7.0.0"
+        "vite": "^7.0.0",
+        "vitest": "^3.2.7"
     }
 }

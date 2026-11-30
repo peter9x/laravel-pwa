@@ -55,9 +55,25 @@ abstract class TestCase extends Orchestra
         $app['config']->set('pwa.manifest.short_name', 'Acme');
     }
 
-    protected function installDefaultIcons(): void
+    protected function installDefaultIcons(string $folder = 'pwa'): void
     {
-        (new Filesystem)->copyDirectory(__DIR__.'/../resources/assets/pwa', public_path('pwa'));
+        (new Filesystem)->copyDirectory(__DIR__.'/../resources/assets/pwa', public_path($folder));
+    }
+
+    /**
+     * A minimal project a PWA can be installed into.
+     */
+    protected function scaffoldProject(string $view = 'resources/views/app.blade.php', string $entry = 'resources/js/app.tsx'): void
+    {
+        $files = new Filesystem;
+
+        foreach ([$view, $entry] as $file) {
+            $files->ensureDirectoryExists(dirname(base_path($file)));
+        }
+
+        file_put_contents(base_path($view), "<html>\n<head>\n</head>\n</html>\n");
+        file_put_contents(base_path($entry), "console.log('app');\n");
+        file_put_contents(base_path('vite.config.js'), "import { defineConfig } from 'vite';\n\nexport default defineConfig({\n    plugins: [],\n});\n");
     }
 
     /**

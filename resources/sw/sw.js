@@ -4,26 +4,48 @@
  * Served by Laravel: the configuration below (self.__PWA_CONFIG__) is injected
  * on every request and its "version" changes with each build / config change.
  *
- * Strategies
- *   - navigations ............ network first, offline page as fallback
+ * Everything it does comes from config/pwa.php ("service_worker"):
+ *   - navigations ............ "navigation": network-first, app-shell or
+ *                              cache-first, with a fallback when they fail
  *   - Inertia (X-Inertia) .... network only, never cached
- *   - Vite build assets ...... cache first (file names are content-hashed)
- *   - images & fonts ......... stale-while-revalidate (bounded)
+ *   - other GET requests ..... first matching "runtime" rule (cache-first,
+ *                              stale-while-revalidate, network-first, network-only)
  *   - everything else ........ untouched (default browser behaviour)
  */
 
 const PWA = self.__PWA_CONFIG__;
 
+// Message protocols this worker understands. Messages without a "protocol"
+// come from the 0.1 client (protocol 1).
+const PROTOCOLS = [1, 2];
+
 const PRECACHE = `${PWA.cachePrefix}-precache-${PWA.version}`;
 const RUNTIME = `${PWA.cachePrefix}-runtime`;
+const PAGES = `${RUNTIME}-pages`;
+
+const NAVIGATION = PWA.navigation;
 
 const log = (...args) => PWA.debug && console.log('[pwa]', ...args);
 
-const excluded = PWA.exclude.map(
-    (pattern) => new RegExp('^' + pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$'),
-);
+const matcher = (patterns) => {
+    const expressions = patterns.map(
+        (pattern) => new RegExp('^' + pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$'),
+    );
 
-const isExcluded = (pathname) => excluded.some((regex) => regex.test(pathname));
+    return (pathname) => expressions.some((regex) => regex.test(pathname));
+};
+
+const isExcluded = matcher(PWA.exclude);
+const isAllowedNavigation = matcher(NAVIGATION.allow);
+
+const rules = PWA.rules.map((rule) => ({
+    ...rule,
+    cacheName: `${RUNTIME}-${rule.cache}`,
+    matchesPath: matcher(rule.paths),
+}));
+
+const findRule = (request, url) =>
+    rules.find((rule) => rule.matchesPath(url.pathname) || rule.destinations.includes(request.destination));
 
 /* ------------------------------------------------------------------ install */
 
@@ -32,8 +54,20 @@ self.addEventListener('install', (event) => {
         (async () => {
             const cache = await caches.open(PRECACHE);
 
-            // The offline page is mandatory: fail the install if it cannot be cached.
-            await cache.add(new Request(PWA.offlineUrl, { cache: 'reload' }));
+            // The navigation fallbacks are mandatory: fail the install if they cannot be cached.
+            if (PWA.offlineUrl) {
+                await cache.add(new Request(PWA.offlineUrl, { cache: 'reload' }));
+            }
+
+            if (NAVIGATION.appShell) {
+                const shell = await fetch(new Request(NAVIGATION.appShell, { cache: 'reload', credentials: 'same-origin' }));
+
+                if (!isCacheablePage(shell)) {
+                    throw new Error(`[pwa] the app shell ${NAVIGATION.appShell} must answer 200 without redirecting`);
+                }
+
+                await cache.put(NAVIGATION.appShell, shell);
+            }
 
             // Everything else is best effort, a missing file must not block the worker.
             const results = await Promise.allSettled(
@@ -43,9 +77,12 @@ self.addEventListener('install', (event) => {
             const failed = results.filter((result) => result.status === 'rejected').length;
             log(`precached ${results.length - failed}/${results.length} files (version ${PWA.version})`);
 
-            // No skipWaiting() here: the page decides when to activate a new
-            // version (see the SKIP_WAITING message), so users are never
-            // switched to new assets in the middle of a session.
+            // With "prompt" the page decides when to activate a new version
+            // (see the SKIP_WAITING message), so users are never switched to
+            // new assets in the middle of a session.
+            if (PWA.skipWaiting === 'auto') {
+                await self.skipWaiting();
+            }
         })(),
     );
 });
@@ -55,16 +92,21 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
     event.waitUntil(
         (async () => {
+            const keep = new Set([PRECACHE, PAGES, ...rules.map((rule) => rule.cacheName)]);
             const keys = await caches.keys();
 
-            await Promise.all(
-                keys
-                    .filter((key) => key.startsWith(`${PWA.cachePrefix}-`) && key !== PRECACHE && key !== RUNTIME)
-                    .map((key) => caches.delete(key)),
-            );
+            // Only caches of this app: another app on the same origin has its own prefix.
+            const mine = (key) => key.startsWith(`${PWA.cachePrefix}-precache-`) || key === RUNTIME || key.startsWith(`${RUNTIME}-`);
+
+            await Promise.all(keys.filter((key) => mine(key) && !keep.has(key)).map((key) => caches.delete(key)));
 
             if (self.registration.navigationPreload) {
-                await self.registration.navigationPreload.enable();
+                // Only network-first navigations use the preloaded response.
+                if (NAVIGATION.strategy === 'network-first') {
+                    await self.registration.navigationPreload.enable();
+                } else {
+                    await self.registration.navigationPreload.disable();
+                }
             }
 
             await self.clients.claim();
@@ -76,7 +118,19 @@ self.addEventListener('activate', (event) => {
 /* ------------------------------------------------------------------ message */
 
 self.addEventListener('message', (event) => {
-    if (event.data && event.data.type === 'SKIP_WAITING') {
+    const data = event.data;
+
+    if (!data || typeof data.type !== 'string') {
+        return;
+    }
+
+    if (!PROTOCOLS.includes(data.protocol === undefined ? 1 : data.protocol)) {
+        log(`ignored "${data.type}": unknown protocol ${data.protocol}`);
+
+        return;
+    }
+
+    if (data.type === 'SKIP_WAITING') {
         self.skipWaiting();
     }
 });
@@ -103,19 +157,19 @@ self.addEventListener('fetch', (event) => {
     }
 
     if (request.mode === 'navigate') {
-        event.respondWith(handleNavigation(event));
+        const untouched = NAVIGATION.strategy === 'network-first' && NAVIGATION.fallback === 'none';
+
+        if (!untouched && isAllowedNavigation(url.pathname)) {
+            event.respondWith(handleNavigation(event));
+        }
 
         return;
     }
 
-    if (url.pathname.startsWith(PWA.buildPath)) {
-        event.respondWith(unlessFromExcludedPage(event, () => cacheFirst(request)));
+    const rule = findRule(request, url);
 
-        return;
-    }
-
-    if (request.destination === 'image' || request.destination === 'font') {
-        event.respondWith(unlessFromExcludedPage(event, () => staleWhileRevalidate(event)));
+    if (rule && rule.strategy !== 'network-only') {
+        event.respondWith(unlessFromExcludedPage(event, () => strategies[rule.strategy](event, rule)));
     }
 });
 
@@ -131,52 +185,125 @@ async function unlessFromExcludedPage(event, strategy) {
     return strategy();
 }
 
-async function handleNavigation(event) {
-    try {
-        const preloaded = await event.preloadResponse;
+/* --------------------------------------------------------------- navigation */
 
-        if (preloaded) {
-            return preloaded;
+// A page that can be stored and served again to a navigation: a redirected
+// response cannot, browsers refuse it.
+const isCacheablePage = (response) => response.ok && !response.redirected;
+
+async function handleNavigation(event) {
+    const { request } = event;
+
+    if (NAVIGATION.strategy === 'app-shell') {
+        const shell = await cachedAppShell();
+
+        if (shell) {
+            event.waitUntil(refreshAppShell());
+
+            return shell;
+        }
+    }
+
+    if (NAVIGATION.strategy === 'cache-first') {
+        const cached = await caches.match(request, { cacheName: PAGES });
+
+        if (cached) {
+            return cached;
+        }
+    }
+
+    try {
+        const response = (await event.preloadResponse) || (await fetch(request));
+
+        if (NAVIGATION.strategy === 'cache-first' && isCacheablePage(response)) {
+            const copy = response.clone();
+
+            event.waitUntil(
+                caches.open(PAGES).then(async (cache) => {
+                    await cache.put(request, copy);
+                    await trim(cache, NAVIGATION.maxEntries);
+                }),
+            );
         }
 
-        return await fetch(event.request);
+        if (NAVIGATION.appShell) {
+            // The network is reachable: keep the cached shell up to date.
+            const isShell = new URL(request.url).pathname + new URL(request.url).search === NAVIGATION.appShell;
+
+            event.waitUntil(refreshAppShell(isShell ? response.clone() : undefined));
+        }
+
+        return response;
     } catch (error) {
-        log('navigation failed, serving the offline page', event.request.url);
+        log('navigation failed, serving the fallback', request.url);
 
-        const offline = await caches.match(PWA.offlineUrl, { cacheName: PRECACHE });
-
-        return offline || Response.error();
+        return navigationFallback();
     }
 }
 
-async function cacheFirst(request) {
-    const cached = await caches.match(request);
+function cachedAppShell() {
+    return caches.match(NAVIGATION.appShell, { cacheName: PRECACHE });
+}
+
+async function navigationFallback() {
+    const url = { 'offline-page': PWA.offlineUrl, 'app-shell': NAVIGATION.appShell }[NAVIGATION.fallback];
+    const cached = url ? await caches.match(url, { cacheName: PRECACHE }) : undefined;
+
+    return cached || Response.error();
+}
+
+async function refreshAppShell(response) {
+    try {
+        const shell = response || (await fetch(new Request(NAVIGATION.appShell, { cache: 'no-cache', credentials: 'same-origin' })));
+
+        // A redirect (e.g. to a login page) or an error must never replace a good shell.
+        if (isCacheablePage(shell)) {
+            const cache = await caches.open(PRECACHE);
+            await cache.put(NAVIGATION.appShell, shell);
+        }
+    } catch (error) {
+        // Offline: keep the shell we have.
+    }
+}
+
+/* --------------------------------------------------------------- strategies */
+
+const strategies = {
+    'cache-first': cacheFirst,
+    'stale-while-revalidate': staleWhileRevalidate,
+    'network-first': networkFirst,
+};
+
+async function store(rule, request, response) {
+    if (!response.ok) {
+        return;
+    }
+
+    const cache = await caches.open(rule.cacheName);
+    await cache.put(request, response);
+    await trim(cache, rule.maxEntries);
+}
+
+async function cacheFirst(event, rule) {
+    // Any cache: precached files are served from the precache.
+    const cached = await caches.match(event.request);
 
     if (cached) {
         return cached;
     }
 
-    const response = await fetch(request);
-
-    if (response.ok) {
-        const cache = await caches.open(RUNTIME);
-        await cache.put(request, response.clone());
-        trim(cache);
-    }
+    const response = await fetch(event.request);
+    event.waitUntil(store(rule, event.request, response.clone()));
 
     return response;
 }
 
-async function staleWhileRevalidate(event) {
-    const cache = await caches.open(RUNTIME);
+async function staleWhileRevalidate(event, rule) {
     const cached = await caches.match(event.request);
 
     const refresh = fetch(event.request)
-        .then(async (response) => {
-            if (response.ok) {
-                await cache.put(event.request, response.clone());
-                trim(cache);
-            }
+        .then((response) => {
+            event.waitUntil(store(rule, event.request, response.clone()));
 
             return response;
         })
@@ -191,11 +318,25 @@ async function staleWhileRevalidate(event) {
     return (await refresh) || Response.error();
 }
 
-async function trim(cache) {
-    const keys = await cache.keys();
-    const overflow = keys.length - PWA.runtimeMaxEntries;
+async function networkFirst(event, rule) {
+    try {
+        const response = await fetch(event.request);
+        event.waitUntil(store(rule, event.request, response.clone()));
 
-    for (let index = 0; index < overflow; index++) {
+        return response;
+    } catch (error) {
+        return (await caches.match(event.request)) || Response.error();
+    }
+}
+
+async function trim(cache, maxEntries) {
+    if (!maxEntries) {
+        return;
+    }
+
+    const keys = await cache.keys();
+
+    for (let index = 0; index < keys.length - maxEntries; index++) {
         await cache.delete(keys[index]);
     }
 }

@@ -1,7 +1,12 @@
-import { router } from '@inertiajs/react';
+import { message, PROTOCOL } from './protocol';
 import { getState, setState, type BeforeInstallPromptEvent } from './store';
 
 export interface RegisterPwaOptions {
+    /**
+     * Name of the PWA (a key of "apps" in config/pwa.php) whose head tags
+     * should be used. Only needed when a page renders more than one @pwaHead.
+     */
+    app?: string;
     /**
      * Register the service worker while running the Vite dev server.
      * Off by default: a caching worker makes development confusing.
@@ -16,8 +21,11 @@ let started = false;
 /**
  * Wire up the PWA: install prompt, connectivity, updates and the service worker.
  *
- * Call it once, as early as possible (top of resources/js/app.tsx): the
- * `beforeinstallprompt` event may fire before React renders.
+ * Call it once, as early as possible (top of your entry point): the
+ * `beforeinstallprompt` event may fire before the app renders.
+ *
+ * Framework agnostic. With Inertia, also call registerInertiaOffline() from
+ * "./inertia".
  */
 export function registerPwa(options: RegisterPwaOptions = {}): void {
     if (typeof window === 'undefined' || started) {
@@ -26,14 +34,22 @@ export function registerPwa(options: RegisterPwaOptions = {}): void {
 
     started = true;
 
-    readInstallPromptConfig();
+    readInstallPromptConfig(options.app);
     trackInstallation();
     trackConnectivity();
 
-    const meta = document.querySelector<HTMLMetaElement>('meta[name="pwa-sw"]');
+    const meta = headTag('pwa-sw', options.app);
 
     if (!meta || !('serviceWorker' in navigator)) {
         return;
+    }
+
+    const protocol = Number(meta.dataset.protocol ?? PROTOCOL);
+
+    if (protocol !== PROTOCOL) {
+        console.warn(
+            `[pwa] the frontend helpers (protocol ${PROTOCOL}) do not match the installed peter9x/laravel-pwa (protocol ${protocol}). Update your copy: php artisan pwa:doctor`,
+        );
     }
 
     if (import.meta.env.DEV && !options.enabledInDev) {
@@ -74,7 +90,7 @@ export function applyUpdate(): void {
     const { registration } = getState();
 
     if (registration?.waiting) {
-        registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+        registration.waiting.postMessage(message('SKIP_WAITING'));
     } else {
         window.location.reload();
     }
@@ -89,9 +105,16 @@ export async function checkForUpdate(): Promise<void> {
     }
 }
 
+/** A tag rendered by @pwaHead: the one of the given app, or the first one. */
+function headTag(name: string, app?: string): HTMLMetaElement | null {
+    const selector = `meta[name="${name}"]`;
+
+    return document.querySelector<HTMLMetaElement>(app ? `${selector}[data-app="${CSS.escape(app)}"]` : selector);
+}
+
 /** Settings rendered by @pwaHead from "install_prompt" in config/pwa.php. */
-function readInstallPromptConfig(): void {
-    const meta = document.querySelector<HTMLMetaElement>('meta[name="pwa-install-prompt"]');
+function readInstallPromptConfig(app?: string): void {
+    const meta = headTag('pwa-install-prompt', app);
 
     if (!meta) {
         return;
@@ -143,15 +166,6 @@ function trackConnectivity(): void {
 
     window.addEventListener('online', () => setState({ online: true, lastFailedVisit: null }));
     window.addEventListener('offline', () => setState({ online: false }));
-
-    // An Inertia visit that cannot reach the server throws: keep the current
-    // page on screen and let <OfflineIndicator /> tell the user instead.
-    router.on('exception', (event) => {
-        if (!navigator.onLine) {
-            event.preventDefault();
-            setState({ online: false, lastFailedVisit: Date.now() });
-        }
-    });
 }
 
 async function registerServiceWorker(url: string, scope: string, updateInterval: number): Promise<void> {

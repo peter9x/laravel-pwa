@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.2.0 - Unreleased
+
+See [UPGRADE.md](UPGRADE.md). A config file and frontend helpers published by
+0.1 keep working.
+
+- **Several PWAs per application** with `apps`: each has its own `domain` or
+  `prefix`, manifest, service worker, caches and assets, and inherits the rest
+  from the top level of the config. Routes are bound to the domain / prefix
+  and named `pwa.{app}.*`; `@pwaHead('app')`, `Pwa::app('app')` and `--app` on
+  `pwa:install`, `pwa:icons` and `pwa:doctor`. `domain` and `prefix` also work
+  without `apps`.
+- **Configurable navigation** (`service_worker.navigation`): `network-first`,
+  `app-shell` or `cache-first`, with an `offline-page`, `app-shell` or `none`
+  fallback and an `allow` list. The app shell is precached and refreshed
+  whenever a navigation reaches the network. The offline route is only
+  registered for the `offline-page` fallback.
+- **Runtime caching rules** (`service_worker.runtime`): `match` a path pattern
+  or a request destination with `cache-first`, `stale-while-revalidate`,
+  `network-first` or `network-only`, and bound each cache with `max_entries`.
+  `exclude` is shorthand for `network-only`. Replaces `runtime_max_entries`.
+- `service_worker.skip_waiting`: `prompt` (default) or `auto`.
+- **Frontend helpers imported from the package** through the `@laravel-pwa`
+  alias, which `pwa:install` adds to the Vite, TypeScript and Tailwind
+  configuration, instead of being copied into the project
+  (`pwa:install --publish` still copies them).
+- `registerPwa()` no longer depends on Inertia; the offline handling of
+  Inertia visits moved to `registerInertiaOffline()` in `@laravel-pwa/inertia`,
+  added by `pwa:install` when the project uses `@inertiajs/react`.
+  `registerPwa({ app })` reads the head tags of one app.
+- Versioned messages between the page and the service worker
+  (`{ type, protocol }`); the worker ignores protocols it does not know.
+- The package defaults are merged recursively under the published config:
+  new nested options get a default without republishing the file.
+- `pwa:doctor` requests the manifest, service worker and offline page on the
+  domain of each app and checks they do not answer elsewhere, that the app
+  shell answers 200 without redirecting, that the scope covers the start URL,
+  that the strategies are valid, and reports missing, unknown and deprecated
+  config options and outdated published helpers.
+- Runtime caches are split per rule and the worker only cleans up the caches
+  of its own app.
+- Service worker tests (Vitest) against in-memory `caches` / `fetch`.
+
 ## 0.1.0 - 2026-11-30
 
 - `install_prompt` config (`enabled`, `delay`, `remind_after_days`) to choose
