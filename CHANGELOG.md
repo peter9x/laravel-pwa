@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0 - 2026-11-30
 
 - `install_prompt` config (`enabled`, `delay`, `remind_after_days`) to choose
   whether `<InstallPrompt />` shows when the app is opened in the browser;
