@@ -143,6 +143,27 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Install Prompt
+    |--------------------------------------------------------------------------
+    |
+    | Whether <InstallPrompt /> invites visitors to install the app when they
+    | open it in the browser. Disable it to stay quiet and offer installation
+    | from your own UI instead (the usePwaInstall() hook keeps working).
+    |
+    | "delay" is the number of seconds to wait before showing the prompt and
+    | "remind_after_days" how long it stays hidden after being dismissed
+    | (0: it shows again the next time the app is opened).
+    |
+    */
+
+    'install_prompt' => [
+        'enabled' => env('PWA_INSTALL_PROMPT', true),
+        'delay' => 0,
+        'remind_after_days' => 14,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Installation Paths
     |--------------------------------------------------------------------------
     |

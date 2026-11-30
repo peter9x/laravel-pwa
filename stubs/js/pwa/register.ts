@@ -26,6 +26,7 @@ export function registerPwa(options: RegisterPwaOptions = {}): void {
 
     started = true;
 
+    readInstallPromptConfig();
     trackInstallation();
     trackConnectivity();
 
@@ -86,6 +87,31 @@ export async function checkForUpdate(): Promise<void> {
     } catch {
         // Offline or the server is unreachable: try again later.
     }
+}
+
+/** Settings rendered by @pwaHead from "install_prompt" in config/pwa.php. */
+function readInstallPromptConfig(): void {
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="pwa-install-prompt"]');
+
+    if (!meta) {
+        return;
+    }
+
+    const { installPrompt } = getState();
+    const number = (value: string | undefined, fallback: number) => {
+        const parsed = Number(value);
+
+        return value !== undefined && Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+    };
+
+    setState({
+        installPrompt: {
+            enabled: meta.content !== 'false',
+            delay: number(meta.dataset.delay, installPrompt.delay),
+            remindAfterDays: number(meta.dataset.remindAfterDays, installPrompt.remindAfterDays),
+            icon: meta.dataset.icon || null,
+        },
+    });
 }
 
 function trackInstallation(): void {

@@ -101,6 +101,15 @@ class Pwa
         // Read by resources/js/pwa/register.ts to register the service worker.
         $tags[] = $this->tag('meta', ['name' => 'pwa-sw', 'content' => $this->serviceWorkerUrl(), 'data-scope' => $this->scope()]);
 
+        // Read by <InstallPrompt /> (resources/js/pwa).
+        $tags[] = $this->tag('meta', array_filter([
+            'name' => 'pwa-install-prompt',
+            'content' => config('pwa.install_prompt.enabled', true) ? 'true' : 'false',
+            'data-delay' => (string) max(0, (int) config('pwa.install_prompt.delay', 0)),
+            'data-remind-after-days' => (string) max(0, (int) config('pwa.install_prompt.remind_after_days', 14)),
+            'data-icon' => $this->assets->exists('icon-192.png') ? $this->assets->url('icon-192.png') : null,
+        ], fn ($value) => $value !== null));
+
         return new HtmlString(implode("\n", $tags));
     }
 

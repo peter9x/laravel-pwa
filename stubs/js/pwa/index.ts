@@ -1,5 +1,5 @@
 export { applyUpdate, checkForUpdate, promptInstall, registerPwa, type RegisterPwaOptions } from './register';
-export { type BeforeInstallPromptEvent, type PwaState } from './store';
+export { type BeforeInstallPromptEvent, type InstallPromptConfig, type PwaState } from './store';
 
 export { useOnlineStatus, type OnlineStatus } from './hooks/useOnlineStatus';
 export { usePwaInstall, type PwaInstall } from './hooks/usePwaInstall';

@@ -36,3 +36,15 @@ it('renders nothing when disabled', function () {
 
     expect(Blade::render('@pwaHead'))->toBe('');
 });
+
+it('tells the react helpers whether to show the install prompt', function () {
+    $this->installDefaultIcons();
+
+    expect((string) Pwa::head())
+        ->toContain('<meta name="pwa-install-prompt" content="true" data-delay="0" data-remind-after-days="14" data-icon="/pwa/icon-192.png?v=');
+
+    config()->set('pwa.install_prompt', ['enabled' => false, 'delay' => 5, 'remind_after_days' => 30]);
+
+    expect((string) Pwa::head())
+        ->toContain('<meta name="pwa-install-prompt" content="false" data-delay="5" data-remind-after-days="30" data-icon=');
+});

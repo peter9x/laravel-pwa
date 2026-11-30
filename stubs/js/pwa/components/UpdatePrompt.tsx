@@ -28,7 +28,7 @@ export function UpdatePrompt({
     return (
         <div
             role="alert"
-            className={`fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-sm items-center gap-3 rounded-xl border border-neutral-200 bg-white p-4 text-neutral-900 shadow-lg dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-100 ${className}`}
+            className={`fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-sm items-center gap-3 rounded-3xl border border-neutral-200 bg-white p-4 text-neutral-900 shadow-lg dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-100 ${className}`}
         >
             <p className="flex-1 text-sm font-medium">{message}</p>
             <button

@@ -9,6 +9,18 @@ export interface BeforeInstallPromptEvent extends Event {
     prompt(): Promise<void>;
 }
 
+/** Settings of <InstallPrompt />, from "install_prompt" in config/pwa.php. */
+export interface InstallPromptConfig {
+    /** Invite visitors to install the app when they open it in the browser. */
+    enabled: boolean;
+    /** Seconds to wait before showing the prompt. */
+    delay: number;
+    /** Days the prompt stays hidden after being dismissed. */
+    remindAfterDays: number;
+    /** App icon shown in the prompt. */
+    icon: string | null;
+}
+
 export interface PwaState {
     /** The deferred install prompt, when the browser offered one. */
     installEvent: BeforeInstallPromptEvent | null;
@@ -23,6 +35,7 @@ export interface PwaState {
     /** Timestamp of the last Inertia visit that failed because of the network. */
     lastFailedVisit: number | null;
     registration: ServiceWorkerRegistration | null;
+    installPrompt: InstallPromptConfig;
 }
 
 const initialState: PwaState = {
@@ -33,6 +46,7 @@ const initialState: PwaState = {
     online: true,
     lastFailedVisit: null,
     registration: null,
+    installPrompt: { enabled: true, delay: 0, remindAfterDays: 14, icon: null },
 };
 
 let state: PwaState = initialState;

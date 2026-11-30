@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `install_prompt` config (`enabled`, `delay`, `remind_after_days`) to choose
+  whether `<InstallPrompt />` shows when the app is opened in the browser;
+  the prompt is now a dialog with the app icon.
 - `service_worker.precache.vite_entries` to precache only what some Vite
   entries reach.
 - Requests made by pages on excluded paths are no longer cached.

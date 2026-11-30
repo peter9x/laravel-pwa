@@ -144,6 +144,9 @@ To use icons that live somewhere else, declare them in `pwa.manifest.icons`.
 | `service_worker.precache.vite_entries` | Only precache what these Vite entries reach (patterns, `*` wildcard), e.g. an admin app sharing the build with a public site. Empty: the whole build. |
 | `service_worker.precache.urls` | Extra URLs to precache. |
 | `service_worker.exclude` | Paths the worker never handles (`/api/*`, `/horizon*`...). Requests made by an excluded page go straight to the network too. |
+| `install_prompt.enabled` | `PWA_INSTALL_PROMPT`. Show `<InstallPrompt />` when the app is opened in the browser (default `true`). |
+| `install_prompt.delay` | Seconds to wait before showing the prompt (default `0`). |
+| `install_prompt.remind_after_days` | Days the prompt stays hidden after being dismissed (default `14`); `0` shows it again the next time the app is opened. |
 | `routes.*` | URLs of the manifest and of the offline page. |
 | `offline.*` | Texts of the offline page. |
 
@@ -184,7 +187,7 @@ function Status() {
 | `usePwaInstall()` | `canInstall`, `isInstalled`, `isIos`, `needsManualInstall`, `install()`. |
 | `usePwaUpdate()` | `updateAvailable`, `update()`, `checkForUpdate()`. |
 | `useOnlineStatus()` | `isOnline`, `isOffline`, `lastFailedVisit`. |
-| `<InstallPrompt />` | Install banner; remembers when it was dismissed. |
+| `<InstallPrompt />` | Install dialog shown on page open; remembers when it was dismissed. |
 | `<UpdatePrompt />` | "A new version is available" banner. |
 | `<OfflineIndicator />` | Banner shown while offline. |
 
@@ -192,8 +195,35 @@ Components are styled with Tailwind classes and accept their texts as props,
 so they are easy to translate:
 
 ```tsx
-<InstallPrompt title="Instalar a aplicação" installLabel="Instalar" dismissLabel="Agora não" />
+<InstallPrompt
+    title="Instalar a app"
+    description="Fica no ecrã principal, em ecrã inteiro e disponível sem rede."
+    installLabel="Instalar"
+    dismissLabel="Agora não"
+    iosSteps={['Toque em Partilhar na barra do browser.', 'Escolha "Adicionar ao ecrã principal".']}
+    installClassName="bg-brand text-brand-dark"
+/>
 ```
+
+### Install prompt on page open
+
+By default `<InstallPrompt />` invites visitors to install the app as soon as
+they open it in the browser. Turn that off in `config/pwa.php` (or with
+`PWA_INSTALL_PROMPT=false`) and offer installation from your own UI instead,
+with `usePwaInstall()`:
+
+```php
+'install_prompt' => [
+    'enabled' => env('PWA_INSTALL_PROMPT', true),
+    'delay' => 0,              // seconds before it shows
+    'remind_after_days' => 14, // after "Not now"
+],
+```
+
+The `enabled`, `delay`, `remindAfterDays` and `icon` props override the
+configuration for a single `<InstallPrompt />`. Use `installClassName` to give
+the install button your brand colours and `iosSteps` to translate the two
+"Add to Home Screen" steps shown on iOS.
 
 The hooks are safe to use with Inertia SSR.
 
