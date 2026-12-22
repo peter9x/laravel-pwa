@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 - 2026-12-22
 
 - **Push notifications**: the service worker shows the messages the application
   sends, in the declarative web push format or as a plain
