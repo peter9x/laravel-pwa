@@ -169,14 +169,17 @@ function trackConnectivity(): void {
 }
 
 async function registerServiceWorker(url: string, scope: string, updateInterval: number): Promise<void> {
-    // When a worker already controls the page, a controller change means a
-    // new version took over (from this tab or another one): reload to get
-    // assets that match it. On the very first install there is nothing to reload.
-    const hadController = Boolean(navigator.serviceWorker.controller);
+    // Once a worker controls the page, a controller change means a new version
+    // took over (from this tab or another one): reload to get assets that match
+    // it. The first worker taking control is not an update, but the next is,
+    // even if the page has been open since before the first one was installed.
+    let controlled = Boolean(navigator.serviceWorker.controller);
     let reloading = false;
 
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (hadController && !reloading) {
+        if (!controlled) {
+            controlled = true;
+        } else if (!reloading) {
             reloading = true;
             window.location.reload();
         }

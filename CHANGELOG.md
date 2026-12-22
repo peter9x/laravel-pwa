@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Fixed "Update" doing nothing, with `<UpdatePrompt />` left open, in a tab
+  opened before the first service worker was installed: the new version was
+  activated but the page did not reload.
+
 ## 0.3.0 - 2026-12-22
 
 - **Push notifications**: the service worker shows the messages the application
