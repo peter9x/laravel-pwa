@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.1 - 2026-12-22
 
 - Fixed "Update" doing nothing, with `<UpdatePrompt />` left open, in a tab
   opened before the first service worker was installed: the new version was
