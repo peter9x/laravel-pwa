@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Push notifications**: the service worker shows the messages the application
+  sends, in the declarative web push format or as a plain
+  `{ title, body, navigate }`, and opens their page when they are tapped.
+  `usePwaPush()` (and `subscribeToPush()`, `unsubscribeFromPush()`,
+  `getPushSubscription()`, `isPushSupported()`) subscribe the device. Sending
+  is up to the application, e.g. with `laravel-notification-channels/webpush`.
+
 ## 0.2.0 - 2026-11-30
 
 See [UPGRADE.md](UPGRADE.md). A config file and frontend helpers published by

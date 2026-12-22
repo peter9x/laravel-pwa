@@ -11,6 +11,9 @@
  *   - other GET requests ..... first matching "runtime" rule (cache-first,
  *                              stale-while-revalidate, network-first, network-only)
  *   - everything else ........ untouched (default browser behaviour)
+ *
+ * It also shows the push notifications the application sends and opens their
+ * page when they are tapped.
  */
 
 const PWA = self.__PWA_CONFIG__;
@@ -134,6 +137,74 @@ self.addEventListener('message', (event) => {
         self.skipWaiting();
     }
 });
+
+/* --------------------------------------------------------------------- push */
+
+self.addEventListener('push', (event) => {
+    // Declarative web push (Safari 18.4+): the browser already has the
+    // notification and shows it, with its page, when the worker does not.
+    if (event.notification || !event.data) {
+        return;
+    }
+
+    event.waitUntil(showNotification(event.data));
+});
+
+self.addEventListener('notificationclick', (event) => {
+    const { navigate, actions = {} } = event.notification.data || {};
+    const url = (event.action && actions[event.action]) || navigate;
+
+    event.notification.close();
+
+    if (url) {
+        event.waitUntil(openPage(url));
+    }
+});
+
+/**
+ * Accepts the declarative format ({ web_push: 8030, notification: { title, navigate, ... } })
+ * and a plain { title, body, navigate, ... }.
+ */
+function showNotification(data) {
+    let message;
+
+    try {
+        message = data.json();
+    } catch (error) {
+        message = { title: data.text() };
+    }
+
+    const { title, navigate, actions, data: custom, ...options } = (message && message.notification) || message || {};
+    const list = Array.isArray(actions) ? actions : [];
+
+    // A push must always show something: browsers revoke the subscription otherwise.
+    return self.registration.showNotification(title || self.location.host, {
+        ...options,
+        actions: list.map(({ action, title: label, icon }) => ({ action, title: label, icon })),
+        data: {
+            navigate: navigate || null,
+            actions: Object.fromEntries(list.filter((item) => item.navigate).map((item) => [item.action, item.navigate])),
+            data: custom === undefined ? null : custom,
+        },
+    });
+}
+
+/**
+ * Focus the window that is already on the page, or open it. Other windows are
+ * left alone: they may have a form being filled in.
+ */
+async function openPage(target) {
+    const url = new URL(target, self.location.origin);
+
+    if (!['http:', 'https:'].includes(url.protocol)) {
+        return;
+    }
+
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const open = windows.find((client) => client.url === url.href);
+
+    await (open ? open.focus() : self.clients.openWindow(url.href));
+}
 
 /* -------------------------------------------------------------------- fetch */
 

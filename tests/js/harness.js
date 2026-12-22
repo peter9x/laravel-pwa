@@ -154,6 +154,9 @@ export function createWorker(pwaConfig = config(), network = (path) => new Respo
         claimed: false,
         navigationPreload: null,
         clients: new Map(),
+        windows: [],
+        opened: [],
+        notifications: [],
         network,
     };
 
@@ -177,6 +180,7 @@ export function createWorker(pwaConfig = config(), network = (path) => new Respo
         addEventListener: (type, listener) => (listeners[type] = listener),
         skipWaiting: async () => void state.skipWaiting++,
         registration: {
+            showNotification: async (title, options) => void state.notifications.push({ title, ...options }),
             navigationPreload: {
                 enable: async () => void (state.navigationPreload = true),
                 disable: async () => void (state.navigationPreload = false),
@@ -185,6 +189,8 @@ export function createWorker(pwaConfig = config(), network = (path) => new Respo
         clients: {
             claim: async () => void (state.claimed = true),
             get: async (id) => state.clients.get(id),
+            matchAll: async () => state.windows,
+            openWindow: async (url) => void state.opened.push(url),
         },
     };
 
@@ -192,9 +198,9 @@ export function createWorker(pwaConfig = config(), network = (path) => new Respo
         self, caches, fetch, FakeRequest, Response, URL, console,
     );
 
-    const lifecycle = async (type) => {
+    const lifecycle = async (type, event = {}) => {
         const pending = [];
-        listeners[type]({ waitUntil: (promise) => pending.push(promise) });
+        listeners[type]({ ...event, waitUntil: (promise) => pending.push(promise) });
         await Promise.all(pending);
     };
 
@@ -203,6 +209,19 @@ export function createWorker(pwaConfig = config(), network = (path) => new Respo
         caches,
         install: () => lifecycle('install'),
         activate: () => lifecycle('activate'),
+        /** A push message with this body (a string is sent as it is). */
+        push: (body, event = {}) => {
+            const raw = typeof body === 'string' ? body : JSON.stringify(body);
+
+            return lifecycle('push', { data: body === null ? null : { json: () => JSON.parse(raw), text: () => raw }, ...event });
+        },
+        /** Tap a notification the worker showed (or one of its actions). */
+        tap: async (notification, action = '') => {
+            let closed = false;
+            await lifecycle('notificationclick', { action, notification: { ...notification, close: () => (closed = true) } });
+
+            return closed;
+        },
         message: (data) => listeners.message({ data }),
         cache: async (name) => caches.open(name),
 

@@ -378,6 +378,8 @@ function InstallButton() {
 | `usePwaInstall()` | `canInstall`, `isInstalled`, `isIos`, `needsManualInstall`, `install()`. |
 | `usePwaUpdate()` | `updateAvailable`, `update()`, `checkForUpdate()`. |
 | `useOnlineStatus()` | `isOnline`, `isOffline`, `lastFailedVisit`. |
+| `usePwaPush()` | `ready`, `supported`, `permission`, `subscription`, `subscribe(publicKey)`, `unsubscribe()`. |
+| `subscribeToPush()`, `unsubscribeFromPush()`, `getPushSubscription()`, `isPushSupported()` | What `usePwaPush()` calls, for code outside React. |
 | `<InstallPrompt />` | Install dialog shown on page open; remembers when it was dismissed. |
 | `<UpdatePrompt />` | "A new version is available" banner. |
 | `<OfflineIndicator />` | Banner shown while offline. |
@@ -415,6 +417,47 @@ The `enabled`, `delay`, `remindAfterDays` and `icon` props override the
 configuration for a single `<InstallPrompt />`.
 
 The hooks are safe to use with Inertia SSR.
+
+### Push notifications
+
+`usePwaPush()` subscribes the device and the service worker shows what your
+application sends; storing the subscriptions and sending the messages is up to
+you, for example with
+[laravel-notification-channels/webpush](https://github.com/laravel-notification-channels/webpush).
+
+```tsx
+import { usePwaInstall, usePwaPush } from '@laravel-pwa';
+
+function PushButton({ publicKey }: { publicKey: string }) {
+    const { ready, supported, permission, subscription, subscribe } = usePwaPush();
+    const { needsManualInstall } = usePwaInstall();
+
+    if (needsManualInstall) {
+        return <p>Add the app to the Home Screen first.</p>; // iOS has no push in the browser
+    }
+
+    if (!ready || !supported || permission === 'denied' || subscription) {
+        return null;
+    }
+
+    // Straight from the click: browsers only ask for permission after a user gesture.
+    const enable = async () => {
+        const created = await subscribe(publicKey);
+
+        if (created) {
+            router.post('/push-subscriptions', created.toJSON());
+        }
+    };
+
+    return <button onClick={enable}>Turn on notifications</button>;
+}
+```
+
+Send the [declarative format](https://webkit.org/blog/16535/meet-declarative-web-push/)
+(`DeclarativeWebPushMessage` in that package): Safari 18.4+ shows it without the
+worker, and the worker does it everywhere else. A plain
+`{ title, body, icon, tag, navigate }` works too. Tapping the notification
+opens `navigate`.
 
 ## How the service worker behaves
 

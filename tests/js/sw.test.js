@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { config, createWorker, redirected, text } from './harness.js';
+import { config, createWorker, ORIGIN, redirected, text } from './harness.js';
 
 const PRECACHE = 'pwa-precache-v1';
 
@@ -353,5 +353,79 @@ describe('runtime rules', () => {
         await worker.fetch('/img/chart.png', { destination: 'image', clientId: 'horizon' });
 
         expect((await worker.cache('pwa-runtime-image-font')).has('/img/chart.png')).toBe(false);
+    });
+});
+
+describe('push', () => {
+    const declarative = {
+        web_push: 8030,
+        notification: { title: 'Pedido por aprovar', body: 'Férias', tag: 'n-1', navigate: `${ORIGIN}/pedidos/1` },
+    };
+
+    it('shows a declarative message in browsers that do not handle it', async () => {
+        const worker = createWorker();
+        await worker.push(declarative);
+
+        expect(worker.state.notifications).toHaveLength(1);
+        expect(worker.state.notifications[0]).toMatchObject({
+            title: 'Pedido por aprovar',
+            body: 'Férias',
+            tag: 'n-1',
+            data: { navigate: `${ORIGIN}/pedidos/1` },
+        });
+    });
+
+    it('leaves the notification to a browser that already proposes it', async () => {
+        const worker = createWorker();
+        await worker.push(declarative, { notification: { title: 'Pedido por aprovar' } });
+
+        expect(worker.state.notifications).toEqual([]);
+    });
+
+    it('shows a plain message, or the text when it is not JSON', async () => {
+        const worker = createWorker();
+        await worker.push({ title: 'Olá', data: { id: 7 } });
+        await worker.push('Só texto');
+
+        expect(worker.state.notifications.map(({ title }) => title)).toEqual(['Olá', 'Só texto']);
+        expect(worker.state.notifications[0].data).toEqual({ navigate: null, actions: {}, data: { id: 7 } });
+    });
+
+    it('opens the page of the notification', async () => {
+        const worker = createWorker();
+        worker.state.windows = [{ url: `${ORIGIN}/outra`, focus: () => expect.unreachable() }];
+        await worker.push(declarative);
+
+        expect(await worker.tap(worker.state.notifications[0])).toBe(true);
+        expect(worker.state.opened).toEqual([`${ORIGIN}/pedidos/1`]);
+    });
+
+    it('focuses the window that is already on the page', async () => {
+        const worker = createWorker();
+        let focused = false;
+        worker.state.windows = [{ url: `${ORIGIN}/pedidos/1`, focus: async () => (focused = true) }];
+        await worker.push(declarative);
+        await worker.tap(worker.state.notifications[0]);
+
+        expect(focused).toBe(true);
+        expect(worker.state.opened).toEqual([]);
+    });
+
+    it('opens the page of the tapped action', async () => {
+        const worker = createWorker();
+        await worker.push({ title: 'Olá', navigate: '/a', actions: [{ action: 'b', title: 'B', navigate: '/b' }] });
+        await worker.tap(worker.state.notifications[0], 'b');
+
+        expect(worker.state.opened).toEqual([`${ORIGIN}/b`]);
+    });
+
+    it('only opens web pages, and nothing without a page', async () => {
+        const worker = createWorker();
+        await worker.push({ title: 'A', navigate: 'javascript:alert(1)' });
+        await worker.push({ title: 'B' });
+        await worker.tap(worker.state.notifications[0]);
+        await worker.tap(worker.state.notifications[1]);
+
+        expect(worker.state.opened).toEqual([]);
     });
 });
